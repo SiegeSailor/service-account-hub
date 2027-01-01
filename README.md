@@ -1,73 +1,80 @@
 # Account Hub
 
-Constructs endpoints for a sophisticated account database system within the OWASP SAMM framework. File structure:
+A REST service for account management within the OWASP SAMM framework. It is an Express and TypeScript application with JWT authentication, MySQL storage, and Redis sessions, wrapped with Docker.
 
-```
-├── source/
-│   ├── configuration/
-│   ├── controller/
-│   ├── middleware/
-│   ├── model/
-│   ├── route/
-│   └── entry-point.js
-├── ...
-└── README.md
-```
+## Overview
 
-## Prerequisites
+Every endpoint except the first 3 needs the token from `/account/access` in the `Authorization` header:
 
-See `engines` in [package.json](./terminal/package.json):
+| Method | Path                               | Description                                  |
+| ------ | ---------------------------------- | -------------------------------------------- |
+| `GET`  | `/`                                | Check that the service is working            |
+| `POST` | `/account/register`                | Create an account from an email and passcode |
+| `POST` | `/account/access`                  | Sign in and get a token that lasts 1 hour    |
+| `POST` | `/account/clear`                   | End the current session                      |
+| `GET`  | `/account/profile/:email`          | Get an account's profile                     |
+| `POST` | `/account/revive`                  | Extend the token by 1 hour                   |
+| `POST` | `/account/privilege/grant/:email`  | Grant a privilege to an account              |
+| `POST` | `/account/privilege/revoke/:email` | Revoke a privilege from an account           |
+| `GET`  | `/history/range/:email`            | List an account's history within a range     |
 
-```json
-"engines": {
-    "node": ">= 16.0.0",
-    "npm": ">= 8.0.0"
-},
-```
+An email is locked for 5 minutes after 3 failed sign-ins, and each IP address gets 50 requests per 15 minutes.
 
-Also, be sure to have Docker `>= 4` installed. If you were to use your local database, MySQL [8.0.32 macOS-arm64](https://dev.mysql.com/downloads/file/?id=516827) is valid to use for MacBook with M1 Chip.
+## Installation
 
-## Get Started
+The service, its database, and its session store all run in [Docker](https://www.docker.com/). Clone the repository first:
 
-Use the following commands to help you to run or develop this project locally:
-
-```bash
-git clone https://github.com/SiegeSailor/OpenSource.AccountHub.git
+```shell
+git clone https://github.com/SiegeSailor/service-account-hub.git
+cd service-account-hub
 ```
 
-Go to the folder you just created with `git clone`. It should be typically named `OpenSource.AccountHub`:
+Then create a `.env` file in the root folder. `DATABASE_HOST` and `SESSION_HOST` are the container names in [`docker-compose.yml`](./docker-compose.yml):
 
-```bash
-cd OpenSource.AccountHub
-```
-
-Install all the packages you need. Remember that you have to run this under `node >= 16.0.0` and `npm >= 8.0.0`. You can simply use `nvm use 16` if you have multiple versions on your local machine:
-
-```bash
-npm install
-```
-
-After installing packages, run the following command to start the project:
-
-```bash
-npm run start
-```
-
-### Environment
-
-Create a `.env` file in the root folder:
-
-```bash
-DATABASE_HOST= # database
-DATABASE_USER=
+```shell
+DATABASE_HOST=database
+DATABASE_USER=root
 DATABASE_PASSWORD=
-DATABASE_CONNECTION_LIMIT=
-DATABASE_SKIP_TZINFO= # 1 | 0
-DATABASE_PORT=
-SESSION_HOST= # session
-SESSION_PORT=
-SECRET= #
-HTTPS= # 1 | 0
-SERVICE_PORT=
-ORIGIN=
+DATABASE_CONNECTION_LIMIT=10
+DATABASE_SKIP_TZINFO=1
+DATABASE_PORT=3306
+SESSION_HOST=session
+SESSION_PORT=6379
+SECRET=
+HTTPS=0
+SERVICE_PORT=3000
+ORIGIN=http://localhost
+```
+
+## Usage
+
+Start the 3 containers, then open `http://localhost`, which forwards to `SERVICE_PORT`:
+
+```shell
+docker compose up --build
+```
+
+## File Structure
+
+Each container has its own folder:
+
+```plaintext
+└── 📁 service-account-hub
+    └── 📁 database
+        ├── Dockerfile
+        └── initialize.sql
+    └── 📁 service
+        ├── Dockerfile
+        ├── package.json
+        └── 📁 source
+            └── 📁 controllers
+            └── 📁 databases
+            └── 📁 middleware
+            └── 📁 models
+            └── 📁 routes
+            └── 📁 settings
+            └── 📁 utilities
+    └── 📁 session
+        └── Dockerfile
+    └── docker-compose.yml
 ```
